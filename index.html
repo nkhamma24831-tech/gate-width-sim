@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>จำลองความกว้างประตู รถเลี้ยวจากถนน 4 เมตร</title>
+<meta name="claude:search" content="Top-down animation of a 10-wheel truck, a truck with full trailer, or a tractor semi-trailer coming from the right along a 4 m wide road and turning 90 degrees through a factory gate. A slider sets the gate opening width from 3 to 40 m, and the page shows the clearance to each gate post and whether the vehicle's swept path hits a post or the wall. Works like a gate design and swept path check.">
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#1d2228;--mute:#5f6b76;--line:#d9d6cf;--accent:#c2410c;--grass:#dfe7d3;--yard:#ecebe6;--road:#9aa0a6;--edge:#ffffff;--ok:#2563eb;--bad:#dc2626;--path:#d97706;--body:#ffffff;--bodyline:#1d2228;--wall:#6b5b4b}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--panel:#1e2226;--ink:#e8eaed;--mute:#9aa4ad;--line:#33393f;--accent:#fb923c;--grass:#26301f;--yard:#2c3034;--road:#4a5056;--edge:#d6d9dc;--ok:#60a5fa;--bad:#f87171;--path:#fbbf24;--body:#e8eaed;--bodyline:#0b0d0f;--wall:#b9a38c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.35rem;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 16px;font-size:.95rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
+canvas{width:100%;height:auto;aspect-ratio:1/1;display:block;border-radius:8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panel h2{font-size:.95rem;margin:0 0 8px;color:var(--mute);font-weight:600}
+.seg{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.seg button,.ctrl button{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:8px 10px;cursor:pointer;text-align:left}
+.seg button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:600}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.ctrl button{text-align:center;flex:1}
+.ctrl button.on{border-color:var(--accent);font-weight:600}
+.sl{margin-bottom:12px}.sl .top{display:flex;justify-content:space-between;align-items:baseline}
+.sl .val{font-size:1.3rem;font-weight:700;font-variant-numeric:tabular-nums}
+.sl input{width:100%;accent-color:var(--accent)}
+.sl .row{display:flex;gap:6px;align-items:center}.sl .row button{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;width:38px;height:32px;cursor:pointer;flex:none}
+.chips{display:flex;gap:6px;margin-top:4px}.chips button{font:inherit;flex:1;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:4px 0;cursor:pointer}
+.chips button.on{border-color:var(--accent);font-weight:600;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.status{border-radius:10px;padding:10px 12px;font-weight:600;margin-bottom:12px;border:1px solid}
+.status.ok{color:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.status.bad{color:var(--bad);border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.read{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.93rem;margin-bottom:12px}
+.read b{font-variant-numeric:tabular-nums}.bad{color:var(--bad)}.okc{color:var(--ok)}
+.legend{display:grid;gap:4px;font-size:.88rem;margin-bottom:12px}
+.legend span{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.note{font-size:.82rem;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+.dims{font-size:.85rem;color:var(--mute);margin:0 0 12px;padding-left:18px}
+</style>
+<div class="wrap">
+<h1>ความกว้างประตู: รถวิ่งมาจากด้านขวา เลี้ยว 90° เข้าประตูโรงงาน</h1>
+<p class="sub">ปรับความกว้างช่องประตูได้ (3–40 ม.) ภาพจะวาดพื้นที่ที่ตัวรถกวาดผ่าน และบอกว่ารถชนเสาประตูหรือกำแพงหรือไม่</p>
+<div class="grid">
+<div class="stage"><canvas id="cv" width="1000" height="1000" aria-label="ภาพจำลองรถเลี้ยวเข้าประตู"></canvas></div>
+<div class="panel">
+<div class="sl">
+<div class="top"><h2>ช่องประตู (ระหว่างเสา)</h2><span class="val" id="gVal"></span></div>
+<div class="row"><button data-d="-0.1" data-k="G">−</button><input id="G" type="range" min="3" max="40" step="0.1"><button data-d="0.1" data-k="G">+</button></div>
+</div>
+<div class="status ok" id="status">กำลังจำลอง…</div>
+<div class="read">
+<span>ระยะห่างเสาซ้าย</span><b id="rL">–</b>
+<span>ระยะห่างเสาขวา</span><b id="rR">–</b>
+<span>ล้ำขอบถนนฝั่งตรงข้าม</span><b id="rO">–</b>
+</div>
+<h2>ชนิดรถ</h2>
+<div class="seg" id="seg">
+<button data-v="truck" class="on">รถบรรทุก 10 ล้อ</button>
+<button data-v="full">รถพ่วง (10 ล้อ + หางพ่วง)</button>
+<button data-v="semi">หัวลาก + หางกึ่งพ่วง</button>
+</div>
+<div class="ctrl"><button id="play">⏸ หยุด</button><button id="replay">↺ เริ่มใหม่</button></div>
+<div class="ctrl" id="spd"><button data-s="0.5">ช้า</button><button data-s="1" class="on">ปกติ</button><button data-s="2">เร็ว</button></div>
+<div class="legend">
+<div><span style="background:var(--ok)"></span>พื้นที่รถกวาดผ่าน</div>
+<div><span style="background:var(--bad)"></span>ล้ำออกนอกถนน / เสาหรือกำแพงที่ชน</div>
+<div><span style="background:var(--path)"></span>แนวกึ่งกลางเพลาหน้า</div>
+</div>
+<h2>ขนาดรถที่ใช้ (ค่าสมมติ)</h2>
+<ul class="dims" id="dims"></ul>
+<p class="note">ระยะห่างคือช่องว่างที่แคบที่สุดระหว่างตัวรถกับเสาหรือกำแพงฝั่งนั้นตลอดการเลี้ยว (ถึงตอนนี้) ขนาดรถเป็นค่าประมาณทั่วไป ไม่ใช่รุ่นจริง สมมติว่ารถวิ่งกลางถนน 4 ม. แล้วหักพวงมาลัยสุดเลี้ยวเข้าประตู โดยคนขับเล็งให้รถผ่านกลางช่องประตู ด้านในประตูเป็นลานโรงงานโล่ง ไม่คิดการถอยปรับ ควรเผื่อระยะปลอดภัยเพิ่มจากค่าที่ได้</p>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const N=1000,XMIN=-36,XMAX=24,YMIN=-8,YMAX=52,SC=N/(XMAX-XMIN),RW=4,POST=0.4,WT=0.4,DS=0.04;
+const X=x=>(XMAX-x)*SC,Y=y=>(YMAX-y)*SC; // view mirrored: vehicle comes in from the right
+const mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c};
+const mask=mk(),mctx=mask.getContext('2d'),tA=mk(),tAc=tA.getContext('2d'),tB=mk(),tBc=tB.getContext('2d');
+const V={
+ truck:{type:'single',WB:6.0,Fo:1.3,Ro:2.7,W:2.5,steer:35},
+ full:{type:'full',WB:6.0,Fo:1.3,Ro:2.0,W:2.5,steer:35,Ld:3.0,Lt:5.5,tF:1.0,tR:1.5},
+ semi:{type:'semi',WB:3.8,Fo:1.4,Ro:1.0,W:2.5,steer:40,kp:0.3,L2:10.5,tF:1.2,tR:0.8}
+};
+const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y}),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y}),mul=(a,k)=>({x:a.x*k,y:a.y*k});
+const nrm=a=>{const l=Math.hypot(a.x,a.y)||1;return{x:a.x/l,y:a.y/l}};
+const pursue=(p,lead,L)=>add(lead,mul(nrm(sub(p,lead)),L));
+const P={G:8};
+let v,S,traj=[],clr={},playing=true,speed=1,last=0,acc=0;
+
+// ---- gate geometry (world x: +side = screen left, -side = screen right)
+function wall(s){
+ const h=P.G/2+POST/2,y=RW+POST/2,post={x:s*h,y};
+ return{post,segs:[[{x:s*(h+POST/2),y},{x:s*200,y}]]};
+}
+// ---- vehicle
+function reset(key,x0){
+ v=V[key];const Rf=v.WB/Math.sin(v.steer*Math.PI/180),xs=Math.min(x0-2,XMIN-v.Fo-1);
+ S={key,Rf,x0,xs,L1:x0-xs,A:Math.PI*Rf/2,s:0,n:0,lo:Infinity,hi:-Infinity,o:0,done:false,steer:0,tan:{x:1,y:0}};
+ S.F={x:xs,y:2};S.R={x:xs-v.WB,y:2};
+ if(v.type==='semi'){S.K={x:S.R.x+v.kp,y:2};S.T={x:S.K.x-v.L2,y:2}}
+ if(v.type==='full'){S.H={x:S.R.x-v.Ro,y:2};S.D={x:S.H.x-v.Ld,y:2};S.T={x:S.D.x-v.Lt,y:2}}
+}
+function init(key){
+ reset(key,0);while(!S.done)step(false);            // pass 1: aim the vehicle at the gate centre
+ const x0=-(S.lo+S.hi)/2;
+ reset(key,x0);traj=[];while(!S.done){step(false);traj.push(units().map(corners))} // pass 2: record path
+ reset(key,x0);mctx.clearRect(0,0,N,N);acc=0;
+ computeClear();
+ const len=v.type==='single'?v.Fo+v.WB+v.Ro:v.type==='semi'?v.Fo+v.WB-v.kp+v.L2+v.tR:v.Fo+v.WB+v.Ro+v.Ld+v.Lt+v.tR;
+ const d=[`ระยะฐานล้อ ${v.WB.toFixed(1)} ม., กว้าง ${v.W.toFixed(1)} ม.`,`หักล้อหน้าสุด ${v.steer}° (รัศมีเพลาหน้า ${S.Rf.toFixed(1)} ม.)`,`ยาวรวมประมาณ ${len.toFixed(1)} ม.`];
+ if(v.type==='semi')d.splice(1,0,`สลักลากถึงเพลาหาง ${v.L2} ม.`);
+ if(v.type==='full')d.splice(1,0,`คานลาก ${v.Ld} ม., เพลาหน้าถึงเพลาหลังหางพ่วง ${v.Lt} ม.`);
+ document.getElementById('dims').innerHTML=d.map(t=>`<li>${t}</li>`).join('');
+ upd();
+}
+function path(s){
+ if(s<=S.L1)return{p:{x:S.xs+s,y:2},t:{x:1,y:0}};
+ const s2=s-S.L1;
+ if(s2<=S.A){const f=s2/S.Rf;return{p:{x:S.x0+S.Rf*Math.sin(f),y:2+S.Rf-S.Rf*Math.cos(f)},t:{x:Math.cos(f),y:Math.sin(f)}}}
+ return{p:{x:S.x0+S.Rf,y:2+S.Rf+(s2-S.A)},t:{x:0,y:1}};
+}
+function units(){
+ const u=nrm(sub(S.F,S.R)),out=[{A:S.R,u,f:v.WB+v.Fo,r:v.Ro,lead:true}];
+ if(v.type==='semi')out.push({A:S.T,u:nrm(sub(S.K,S.T)),f:v.L2+v.tF,r:v.tR});
+ if(v.type==='full')out.push({A:S.T,u:nrm(sub(S.D,S.T)),f:v.Lt+v.tF,r:v.tR});
+ return out;
+}
+function corners(U){
+ const n={x:U.u.y,y:-U.u.x},h=v.W/2,fr=add(U.A,mul(U.u,U.f)),rr=sub(U.A,mul(U.u,U.r));
+ return[add(fr,mul(n,h)),sub(fr,mul(n,h)),sub(rr,mul(n,h)),add(rr,mul(n,h))];
+}
+function step(paint=true){
+ S.s+=DS;S.n++;const Pp=path(S.s);S.F=Pp.p;S.R=pursue(S.R,S.F,v.WB);
+ const u=nrm(sub(S.F,S.R));
+ if(v.type==='semi'){S.K=add(S.R,mul(u,v.kp));S.T=pursue(S.T,S.K,v.L2)}
+ if(v.type==='full'){S.H=sub(S.R,mul(u,v.Ro));S.D=pursue(S.D,S.H,v.Ld);S.T=pursue(S.T,S.D,v.Lt)}
+ S.steer=Math.abs(Math.atan2(u.x*Pp.t.y-u.y*Pp.t.x,u.x*Pp.t.x+u.y*Pp.t.y))*180/Math.PI;S.tan=Pp.t;
+ if(paint)mctx.fillStyle='#000';
+ for(const U of units()){
+  const c=corners(U);
+  if(paint){mctx.beginPath();c.forEach((p,i)=>i?mctx.lineTo(X(p.x),Y(p.y)):mctx.moveTo(X(p.x),Y(p.y)));mctx.closePath();mctx.fill()}
+  for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];
+   if((a.y-RW)*(b.y-RW)<=0&&a.y!==b.y){const x=a.x+(b.x-a.x)*(RW-a.y)/(b.y-a.y);S.lo=Math.min(S.lo,x);S.hi=Math.max(S.hi,x)}
+   S.o=Math.max(S.o,-a.y);
+  }
+ }
+ const tailY=v.type==='single'?S.R.y-v.Ro:S.T.y-v.tR;
+ if(tailY>YMAX+1)S.done=true;
+}
+// ---- clearance between recorded vehicle outlines and each side's post + wall
+const cross=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+function segX(p1,p2,q1,q2){const d1=cross(q1,q2,p1),d2=cross(q1,q2,p2),d3=cross(p1,p2,q1),d4=cross(p1,p2,q2);return((d1>0)!==(d2>0))&&((d3>0)!==(d4>0))}
+function ptSeg(p,a,b){const ab=sub(b,a),t=Math.max(0,Math.min(1,((p.x-a.x)*ab.x+(p.y-a.y)*ab.y)/(ab.x*ab.x+ab.y*ab.y||1)));return Math.hypot(p.x-a.x-ab.x*t,p.y-a.y-ab.y*t)}
+function inPoly(p,c){let s=0;for(let i=0;i<4;i++){const k=cross(c[i],c[(i+1)%4],p);s+=k>0?1:k<0?-1:0}return Math.abs(s)===4}
+function polyWallDist(c,w){
+ let d=Infinity,dp=Infinity;
+ for(const [a,b] of w.segs){
+  if(inPoly(a,c)||inPoly(b,c))return -1;
+  for(let i=0;i<4;i++){const p=c[i],q=c[(i+1)%4];if(segX(p,q,a,b))return -1;
+   d=Math.min(d,ptSeg(p,a,b),ptSeg(a,p,q),ptSeg(b,p,q))}
+ }
+ if(inPoly(w.post,c))return -1;
+ for(let i=0;i<4;i++)dp=Math.min(dp,ptSeg(w.post,c[i],c[(i+1)%4]));
+ return Math.min(d-WT/2,dp-POST/2);
+}
+function computeClear(){
+ for(const s of[1,-1]){const w=wall(s);let m=Infinity;clr[s]=traj.map(polys=>{for(const c of polys)m=Math.min(m,polyWallDist(c,w));return m})}
+}
+// ---- drawing
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function tint(tc,col){tc.globalCompositeOperation='source-over';tc.clearRect(0,0,N,N);tc.drawImage(mask,0,0);tc.globalCompositeOperation='source-in';tc.fillStyle=col;tc.fillRect(0,0,N,N);tc.globalCompositeOperation='source-over'}
+function rect(c,ctr,u,L,Wd){const n={x:u.y,y:-u.x},pts=[add(add(ctr,mul(u,L/2)),mul(n,Wd/2)),add(sub(ctr,mul(u,L/2)),mul(n,Wd/2)),sub(sub(ctr,mul(u,L/2)),mul(n,Wd/2)),sub(add(ctr,mul(u,L/2)),mul(n,Wd/2))];c.beginPath();pts.forEach((p,i)=>i?c.lineTo(X(p.x),Y(p.y)):c.moveTo(X(p.x),Y(p.y)));c.closePath()}
+function wheels(U,axles,steerDir){
+ const n={x:U.u.y,y:-U.u.x},h=v.W/2-0.35;ctx.fillStyle='#111';
+ for(const a of axles){const ctr=add(U.A,mul(U.u,a));for(const sg of[1,-1]){rect(ctx,add(ctr,mul(n,sg*h)),a===v.WB&&steerDir?steerDir:U.u,1.0,0.55);ctx.fill()}}
+}
+const cur=s=>{const a=clr[s];if(!a||!a.length||S.n===0)return null;return a[Math.min(S.n,a.length)-1]};
+function label(t,x,y,C){ctx.font='600 20px Sarabun,sans-serif';ctx.textAlign='center';const w=ctx.measureText(t).width;ctx.fillStyle=C.yard;ctx.globalAlpha=.9;ctx.fillRect(x-w/2-5,y-20,w+10,26);ctx.globalAlpha=1;ctx.fillStyle=C.ink;ctx.fillText(t,x,y);ctx.textAlign='left'}
+function draw(){
+ const C={grass:css('--grass'),yard:css('--yard'),road:css('--road'),edge:css('--edge'),ok:css('--ok'),bad:css('--bad'),path:css('--path'),body:css('--body'),bl:css('--bodyline'),ink:css('--ink'),acc:css('--accent'),wall:css('--wall')};
+ ctx.fillStyle=C.grass;ctx.fillRect(0,0,N,N);
+ ctx.fillStyle=C.yard;ctx.fillRect(0,0,N,Y(RW));
+ ctx.fillStyle=C.road;ctx.fillRect(0,Y(RW),N,RW*SC);
+ const wl=wall(1),wr=wall(-1);
+ ctx.strokeStyle=C.edge;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,Y(0));ctx.lineTo(N,Y(0));ctx.stroke();
+ // swept path: blue where drivable, red south of the road
+ tint(tAc,C.bad);tint(tBc,C.ok);
+ ctx.save();ctx.beginPath();ctx.rect(0,0,N,Y(0));ctx.clip();ctx.globalAlpha=.5;ctx.drawImage(tB,0,0);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.rect(0,Y(0),N,N);ctx.clip();ctx.globalAlpha=.7;ctx.drawImage(tA,0,0);ctx.restore();ctx.globalAlpha=1;
+ // walls + posts
+ for(const s of[1,-1]){const w=wall(s),c=cur(s),hit=c!==null&&c<0;
+  ctx.strokeStyle=hit?C.bad:C.wall;ctx.lineWidth=WT*SC;ctx.lineCap='butt';ctx.lineJoin='miter';
+  ctx.beginPath();ctx.moveTo(X(w.segs[0][0].x),Y(w.post.y));ctx.lineTo(X(s*200),Y(w.post.y));ctx.stroke();
+  ctx.fillStyle=hit?C.bad:C.ink;ctx.fillRect(X(w.post.x)-POST*SC/2,Y(w.post.y)-POST*SC/2,POST*SC,POST*SC);
+ }
+ // gate line between posts
+ ctx.setLineDash([8,6]);ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(wl.post.x),Y(wl.post.y));ctx.lineTo(X(wr.post.x),Y(wr.post.y));ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle=C.ink;ctx.font='600 22px Sarabun,sans-serif';ctx.textAlign='center';
+ ctx.fillText('ถนน 4.00 ม.',X(-31),Y(2)+8);ctx.fillText('ลานโรงงาน',X(-26),Y(30));ctx.textAlign='left';
+ ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(-34),Y(-6));ctx.lineTo(X(-29),Y(-6));ctx.moveTo(X(-34),Y(-5.6));ctx.lineTo(X(-34),Y(-6.4));ctx.moveTo(X(-29),Y(-5.6));ctx.lineTo(X(-29),Y(-6.4));ctx.stroke();ctx.font='18px Sarabun,sans-serif';ctx.fillText('5 ม.',X(-32.4),Y(-6)-8);
+ // front axle path
+ ctx.setLineDash([10,8]);ctx.strokeStyle=C.path;ctx.lineWidth=2.5;ctx.beginPath();
+ for(let s=0;s<=S.L1+S.A+40;s+=0.3){const p=path(s).p;s?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y))}ctx.stroke();ctx.setLineDash([]);
+ // vehicle
+ const us=units();
+ if(v.type==='full'){ctx.strokeStyle=C.bl;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(X(S.H.x),Y(S.H.y));ctx.lineTo(X(S.D.x),Y(S.D.y));ctx.stroke()}
+ us.slice().reverse().forEach(U=>{
+  if(U.lead)wheels(U,[v.WB,-0.65,0.65],S.tan);else wheels(U,v.type==='semi'?[-0.65,0.65]:[0,v.Lt],null);
+  const c=corners(U);ctx.beginPath();c.forEach((p,i)=>i?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)));ctx.closePath();
+  ctx.fillStyle=C.body;ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.bl;ctx.lineWidth=2.5;ctx.stroke();
+  if(U.lead){const cabL=v.type==='semi'?2.4:2.2;rect(ctx,add(U.A,mul(U.u,U.f-cabL/2)),U.u,cabL,v.W);ctx.fillStyle=C.acc;ctx.fill();ctx.stroke()}
+ });
+ // labels on top
+ const ty=RW+2.4;
+ label(`ประตู ${P.G.toFixed(1)} ม.`,X(0),Y(ty),C);
+}
+function fmt(d){return d<0?'ชน':d.toFixed(2)+' ม.'}
+function upd(){
+ document.getElementById('gVal').textContent=P.G.toFixed(1)+' ม.';
+ const Lc=cur(1),Rc=cur(-1),L=document.getElementById('rL'),R=document.getElementById('rR'),st=document.getElementById('status');
+ const need=isFinite(S.lo)?` (ช่องที่รถใช้ ${(S.hi-S.lo).toFixed(1)} ม.${S.done?'':' ถึงตอนนี้'})`:'';
+ L.textContent=Lc===null?'–':fmt(Lc);R.textContent=Rc===null?'–':fmt(Rc);
+ L.className=Lc!==null&&Lc<0?'bad':'okc';R.className=Rc!==null&&Rc<0?'bad':'okc';
+ const hl=Lc!==null&&Lc<0,hr=Rc!==null&&Rc<0;
+ if(hl||hr){st.className='status bad';st.textContent=`ชน${hl&&hr?'เสาทั้งสองข้าง':hl?'เสาซ้าย':'เสาขวา'}!`+need}
+ else{st.className='status ok';st.textContent=(S.done?'ผ่านได้ ไม่ชน':'ยังไม่ชน')+need}
+ const O=document.getElementById('rO');O.textContent=S.o.toFixed(2)+' ม.';O.className=S.o>0.05?'bad':'okc';
+}
+function loop(t){
+ const dt=Math.min(0.05,(t-last)/1000||0);last=t;
+ if(playing&&!S.done){acc+=4*speed*dt;while(acc>=DS&&!S.done){step();acc-=DS}upd()}
+ draw();requestAnimationFrame(loop);
+}
+// ---- controls
+const lim={G:[3,40]};
+function setP(k,x){const[a,b]=lim[k];P[k]=Math.min(b,Math.max(a,Math.round(x*10)/10));document.getElementById(k).value=P[k];computeClear();upd()}
+for(const k of['G']){const el=document.getElementById(k);el.value=P[k];el.oninput=()=>setP(k,+el.value)}
+document.querySelectorAll('.sl .row button').forEach(b=>b.onclick=()=>setP(b.dataset.k,P[b.dataset.k]+(+b.dataset.d)));
+document.getElementById('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));init(b.dataset.v);playing=true;setPlay()};
+const pb=document.getElementById('play');const setPlay=()=>pb.textContent=playing?'⏸ หยุด':'▶ เล่น';
+pb.onclick=()=>{if(S.done){init(S.key);playing=true}else playing=!playing;setPlay()};
+document.getElementById('replay').onclick=()=>{init(S.key);playing=true;setPlay()};
+document.getElementById('spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;document.querySelectorAll('#spd button').forEach(x=>x.classList.toggle('on',x===b))};
+init('truck');requestAnimationFrame(loop);
+</script>
+</body>
+</html>
